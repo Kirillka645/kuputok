@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-path
+        name="downloads"
+        path="Download/KupuTok/"/>
+    <external-path
+        name="media"
+        path="KupuTok/Media/"/>
+    <cache-path
+        name="cache"
+        path="cache/"/>
+    <files-path
+        name="files"
+        path="files/"/>
+</paths>

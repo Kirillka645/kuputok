@@ -1,0 +1,39 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+
+# Android Studio
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing — ВАЖНО: никогда не коммитить
+*.jks
+*.keystore
+keystore.properties
+release-keystore/
+build-log.txt
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# secrets
+.keystore-credentials
+keystore.b64
+
+# dist artifacts
+dist/
+
+# logs
+release-log.txt
+test-log.txt
+build-log*.txt
