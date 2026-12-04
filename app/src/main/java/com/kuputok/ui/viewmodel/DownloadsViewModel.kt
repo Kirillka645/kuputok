@@ -6,11 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.kuputok.KupuTokApplication
 import com.kuputok.data.model.Download
 import com.kuputok.data.model.DownloadStatus
+import com.kuputok.data.preferences.SettingsRepository
+import com.kuputok.data.preferences.dataStore
 import com.kuputok.data.repository.DownloadRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -21,6 +24,7 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
         application,
         (application as KupuTokApplication).database.downloadDao()
     )
+    private val settings = SettingsRepository(application.dataStore)
 
     val downloads: StateFlow<List<Download>> = repo.downloads
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -54,7 +58,12 @@ class DownloadsViewModel(application: Application) : AndroidViewModel(applicatio
                 _message.value = "Ссылка должна начинаться с http:// или https://"
                 return@launch
             }
-            repo.enqueue(title, url, quality, author)
+            val downloadSettings = settings.downloadSettings.first()
+            if (!downloadSettings.enabled) {
+                _message.value = "Загрузки отключены в настройках"
+                return@launch
+            }
+            repo.enqueue(title, url, quality, author, downloadSettings)
                 .onSuccess { _message.value = "Загрузка добавлена" }
                 .onFailure { _message.value = "Ошибка: ${it.message}" }
         }

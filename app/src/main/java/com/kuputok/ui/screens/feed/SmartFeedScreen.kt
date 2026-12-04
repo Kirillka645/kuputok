@@ -43,6 +43,7 @@ fun SmartFeedScreen(navController: NavHostController) {
 
     val feed by settings.feed.collectAsState()
     val allVideos by library.savedVideos.collectAsState()
+    val filtersCount by settings.filtersCount.collectAsState()
 
     val keywordsHide by remember { settings.filterList(PreferenceKeys.KEYWORD_BLACKLIST) }.collectAsState()
     val keywordsAllow by remember { settings.filterList(PreferenceKeys.KEYWORD_WHITELIST) }.collectAsState()
@@ -97,7 +98,7 @@ fun SmartFeedScreen(navController: NavHostController) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatPill("${filtered.size}", "В ленте", Modifier.weight(1f))
                     StatPill("$hiddenCount", "Скрыто правилами", Modifier.weight(1f))
-                    StatPill("${settings.filtersCount.value}", "Правил", Modifier.weight(1f))
+                    StatPill("$filtersCount", "Правил", Modifier.weight(1f))
                 }
             }
 

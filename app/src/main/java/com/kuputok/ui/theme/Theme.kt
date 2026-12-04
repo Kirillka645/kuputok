@@ -1,5 +1,6 @@
 package com.kuputok.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -94,7 +95,7 @@ fun KupuTokTheme(
             }
         }
 
-        dynamicColor && darkTheme -> {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && darkTheme -> {
             try {
                 dynamicDarkColorScheme(context)
             } catch (_: Exception) {
@@ -102,7 +103,7 @@ fun KupuTokTheme(
             }
         }
 
-        dynamicColor && !darkTheme -> {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !darkTheme -> {
             try {
                 dynamicLightColorScheme(context)
             } catch (_: Exception) {

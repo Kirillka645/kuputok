@@ -71,19 +71,21 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        val app = application as KupuTokApplication
-        appScope.launch {
-            try {
-                val prefs = SettingsRepository(applicationContext.dataStore)
-                val privacy = prefs.privacySettings.first()
-                if (privacy.clearHistoryOnExit) {
-                    withContext(Dispatchers.IO) {
-                        app.database.libraryDao().clearHistory()
+        if (!isChangingConfigurations) {
+            val app = application as KupuTokApplication
+            appScope.launch {
+                try {
+                    val prefs = SettingsRepository(applicationContext.dataStore)
+                    val privacy = prefs.privacySettings.first()
+                    if (privacy.clearHistoryOnExit) {
+                        withContext(Dispatchers.IO) {
+                            app.database.libraryDao().clearHistory()
+                        }
                     }
+                } catch (_: Exception) {
                 }
-            } catch (_: Exception) {
+                appScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
             }
-            appScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         }
         super.onDestroy()
     }
@@ -92,7 +94,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun KupuTokRoot() {
     val context = LocalContext.current
-    val app = context.applicationContext as KupuTokApplication
     val repository = remember { SettingsRepository(context.dataStore) }
 
     val themeMode by repository.getInt(PreferenceKeys.THEME_MODE, 0).collectAsState(initial = 0)
@@ -121,13 +122,13 @@ private fun KupuTokRoot() {
                 val notifications = repository.notificationSettings.first()
                 val lastNews = repository.getInt(PreferenceKeys.TELEGRAM_LAST_CHECKED, 0).first()
                 val latestNewsId = KupuNews.items.maxOfOrNull { it.id } ?: 0
-                if (notifications.telegramNotifications && latestNewsId > lastNews) {
+                if (notifications.generalEnabled && notifications.telegramNotifications && latestNewsId > lastNews) {
                     KupuNews.maybeNotify(context, true, lastNews)
                     repository.setInt(PreferenceKeys.TELEGRAM_LAST_CHECKED, latestNewsId)
                 }
 
                 val updates = repository.updateSettings.first()
-                if (updates.autoCheck && notifications.updateNotifications) {
+                if (notifications.generalEnabled && updates.autoCheck && notifications.updateNotifications) {
                     UpdateChecker.check(updates.channel).onSuccess { info ->
                         if (info != null &&
                             UpdateChecker.isNewer(info.version, BuildConfig.VERSION_NAME)

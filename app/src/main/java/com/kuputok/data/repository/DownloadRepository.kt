@@ -10,7 +10,6 @@ import com.kuputok.data.model.Download
 import com.kuputok.data.model.DownloadStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -39,18 +38,29 @@ class DownloadRepository(
         title: String,
         url: String,
         quality: String,
-        author: String = ""
+        author: String = "",
+        settings: com.kuputok.data.preferences.models.DownloadSettings =
+            com.kuputok.data.preferences.models.DownloadSettings()
     ): Result<Long> = withContext(Dispatchers.IO) {
         try {
-            val settings = com.kuputok.data.preferences.SettingsRepository(context.dataStore)
-                .downloadSettings.let { kotlinx.coroutines.flow.first(it) }
-
             val safeName = sanitizeFileName(title).ifBlank { "video_${System.currentTimeMillis()}" }
+
+            // Расширение берём из URL: DownloadManager не перекодирует файл,
+            // поэтому название не должно обещать другой формат.
             val urlExt = url.substringAfterLast('.', "")
                 .substringBefore('?')
-                .takeIf { it.length in 2..4 }
-            val ext = urlExt ?: settings.format
+                .takeIf { it.length in 2..4 && it.all { c -> c.isLetterOrDigit() } }
+            val ext = urlExt
+                ?: settings.format.takeIf {
+                    it in com.kuputok.data.preferences.models.DownloadSettings.FORMATS
+                }
+                ?: "mp4"
             val fileName = "$safeName-$quality.${ext.lowercase()}"
+
+            val relativePath = settings.downloadPath
+                .removePrefix("Download/")
+                .trim('/')
+                .ifBlank { "KupuTok" }
 
             val request = DownloadManager.Request(Uri.parse(url))
                 .setTitle(title)
@@ -58,24 +68,33 @@ class DownloadRepository(
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalPublicDir(
                     Environment.DIRECTORY_DOWNLOADS,
-                    "KupuTok/$fileName"
+                    "$relativePath/$fileName"
                 )
                 .setAllowedOverMetered(!settings.wifiOnly)
                 .setAllowedOverRoaming(!settings.wifiOnly)
 
             val managerId = downloadManager.enqueue(request)
 
-            val entity = DownloadEntity(
-                title = title,
-                author = author,
-                url = url,
-                quality = quality,
-                status = DownloadEntity.STATUS_DOWNLOADING,
-                managerId = managerId,
-                filePath = "Download/KupuTok/$fileName"
-            )
-            val id = dao.insert(entity)
-            Result.success(id)
+            try {
+                val entity = DownloadEntity(
+                    title = title,
+                    author = author,
+                    url = url,
+                    quality = quality,
+                    status = DownloadEntity.STATUS_DOWNLOADING,
+                    managerId = managerId,
+                    filePath = "Download/$relativePath/$fileName"
+                )
+                val id = dao.insert(entity)
+                Result.success(id)
+            } catch (e: Exception) {
+                // Не оставляем «призрачную» системную загрузку без записи в истории
+                try {
+                    downloadManager.remove(managerId)
+                } catch (_: Exception) {
+                }
+                throw e
+            }
         } catch (e: Exception) {
             Result.failure(e)
         }

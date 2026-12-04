@@ -215,7 +215,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             notificationsEnabled = p.boolPref(PreferenceKeys.TELEGRAM_NOTIFICATIONS, true),
             channelUrl = "https://t.me/KupuTOK",
             channelName = "@KupuTOK",
-            lastChecked = p.stringPref(PreferenceKeys.TELEGRAM_LAST_CHECKED, "0")?.toLongOrNull() ?: 0L
+            lastChecked = p.intPref(PreferenceKeys.TELEGRAM_LAST_CHECKED, 0).toLong()
         )
     }
 

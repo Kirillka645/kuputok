@@ -37,7 +37,9 @@ abstract class KupuTokDatabase : RoomDatabase() {
                     context.applicationContext,
                     KupuTokDatabase::class.java,
                     "kuputok_database"
-                ).build()
+                )
+                    .fallbackToDestructiveMigration()
+                    .build()
                 INSTANCE = instance
                 instance
             }
