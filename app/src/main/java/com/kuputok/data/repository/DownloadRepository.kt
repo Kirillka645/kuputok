@@ -10,6 +10,7 @@ import com.kuputok.data.model.Download
 import com.kuputok.data.model.DownloadStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -41,10 +42,14 @@ class DownloadRepository(
         author: String = ""
     ): Result<Long> = withContext(Dispatchers.IO) {
         try {
+            val settings = com.kuputok.data.preferences.SettingsRepository(context.dataStore)
+                .downloadSettings.let { kotlinx.coroutines.flow.first(it) }
+
             val safeName = sanitizeFileName(title).ifBlank { "video_${System.currentTimeMillis()}" }
-            val ext = url.substringAfterLast('.', "mp4")
+            val urlExt = url.substringAfterLast('.', "")
                 .substringBefore('?')
-                .takeIf { it.length in 2..4 } ?: "mp4"
+                .takeIf { it.length in 2..4 }
+            val ext = urlExt ?: settings.format
             val fileName = "$safeName-$quality.${ext.lowercase()}"
 
             val request = DownloadManager.Request(Uri.parse(url))
@@ -55,8 +60,8 @@ class DownloadRepository(
                     Environment.DIRECTORY_DOWNLOADS,
                     "KupuTok/$fileName"
                 )
-                .setAllowedOverMetered(true)
-                .setAllowedOverRoaming(true)
+                .setAllowedOverMetered(!settings.wifiOnly)
+                .setAllowedOverRoaming(!settings.wifiOnly)
 
             val managerId = downloadManager.enqueue(request)
 
@@ -89,16 +94,15 @@ class DownloadRepository(
             downloadManager.query(query)?.use { cursor ->
                 if (!cursor.moveToFirst()) return@use
                 val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                val downloaded = cursor.getLong(
-                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
-                )
-                val total = cursor.getLong(
-                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
-                )
+                val downloadedIdx =
+                    cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                val totalIdx = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                val uriIdx = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+
+                val downloaded = if (downloadedIdx >= 0) cursor.getLong(downloadedIdx) else 0L
+                val total = if (totalIdx >= 0) cursor.getLong(totalIdx) else 0L
                 val progress = if (total > 0) ((downloaded * 100) / total).toInt() else 0
-                val localUri = cursor.getString(
-                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)
-                )
+                val localUri = if (uriIdx >= 0) cursor.getString(uriIdx) else null
 
                 val newStatus = when (status) {
                     DownloadManager.STATUS_SUCCESSFUL -> DownloadEntity.STATUS_COMPLETED

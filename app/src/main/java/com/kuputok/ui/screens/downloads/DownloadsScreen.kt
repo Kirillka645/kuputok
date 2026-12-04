@@ -9,6 +9,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -37,8 +39,10 @@ fun DownloadsScreen(navController: NavHostController) {
     var inputTitle by remember { mutableStateOf("") }
     var inputUrl by remember { mutableStateOf("") }
     var quality by remember { mutableStateOf(downloadSettings.defaultQuality) }
+    var ownContent by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(message) {
         message?.let {
             snackbarHostState.showSnackbar(it)
@@ -51,14 +55,31 @@ fun DownloadsScreen(navController: NavHostController) {
             title = inputTitle,
             url = inputUrl,
             quality = quality,
+            ownContent = ownContent,
             onTitleChange = { inputTitle = it },
             onUrlChange = { inputUrl = it },
             onQualityChange = { quality = it },
+            onOwnChange = { ownContent = it },
             onConfirm = {
-                vm.startDownload(inputTitle, inputUrl, quality)
-                showAddDialog = false
-                inputTitle = ""
-                inputUrl = ""
+                val isImage = inputUrl.substringBefore('?').lowercase()
+                    .let { u -> listOf(".jpg", ".jpeg", ".png", ".webp", ".gif").any { u.endsWith(it) } }
+                when {
+                    isImage && !downloadSettings.saveImages -> {
+                        showAddDialog = false
+                        scope.launch { snackbarHostState.showSnackbar("Сохранение изображений отключено в настройках") }
+                    }
+                    ownContent && !downloadSettings.saveOwnPosts -> {
+                        showAddDialog = false
+                        scope.launch { snackbarHostState.showSnackbar("Сохранение своих публикаций отключено") }
+                    }
+                    else -> {
+                        vm.startDownload(inputTitle, inputUrl, quality)
+                        showAddDialog = false
+                        inputTitle = ""
+                        inputUrl = ""
+                        ownContent = false
+                    }
+                }
             },
             onDismiss = { showAddDialog = false }
         )
@@ -257,9 +278,11 @@ private fun AddDownloadDialog(
     title: String,
     url: String,
     quality: String,
+    ownContent: Boolean,
     onTitleChange: (String) -> Unit,
     onUrlChange: (String) -> Unit,
     onQualityChange: (String) -> Unit,
+    onOwnChange: (Boolean) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -297,6 +320,11 @@ private fun AddDownloadDialog(
                         selected = it
                         onQualityChange(listOf("360p", "480p", "720p", "1080p")[it])
                     }
+                )
+                CheckRow(
+                    text = "Это моя публикация",
+                    checked = ownContent,
+                    onClick = { onOwnChange(!ownContent) }
                 )
                 Text(
                     "Ссылка должна вести на прямой медиа-файл, который вы вправе сохранять.",

@@ -82,12 +82,10 @@ fun DownloadSettingsScreen(navController: NavHostController) {
             }
 
             SectionHeader("Дополнительно")
-            SettingSwitchCard(
-                title = "Только аудио",
-                description = "Сохранять звуковую дорожку",
-                checked = settings.audioOnly,
-                onCheckedChange = { c -> vm.setDownloads { it.copy(audioOnly = c) } },
-                icon = Icons.Filled.MusicNote
+            InfoBanner(
+                text = "Извлечение аудиодорожки из видео — в разработке: нужна перекодировка на устройстве. " +
+                    "Прямые аудиоссылки (mp3, m4a) сохраняются как есть.",
+                tint = MaterialTheme.colorScheme.tertiary
             )
             SettingSwitchCard(
                 title = "Сохранять изображения",
